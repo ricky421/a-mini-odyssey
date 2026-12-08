@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="stylesheet" href="../style.css">
+        <title>Decentralised Computing</title>
+    </head>
+    <body class="tech-doc">
+        <div id="header-container"></div>
+
+        <main>
+            <article class="blog-article">
+                <h3 class="article-header">Decentralised Computing</h3>
+                <p class="article-date">Published: 8th Dec, 2026</p>
+                <div class="article-content">
+                    <p class="article-lede">A look into why you can't earn money by letting other people run ML models on your
+                        laptop or PC, even though you have decent specs (graphics card, ram, network speed). And the solution.</p>
+
+                    <h4>The Problem</h4>
+                    <p>Let's think of a product where a customer types a prompt and wants to generate either</p>
+                    <ol>
+                        <li>An image from a text prompt</li>
+                        <li>A 3D Model from some image(s)</li>
+                        <li>A 3D Model from a text prompt (which can be a combination of 1 and 2, or direct text to 3d model)</li>
+                        <li>A Video from a text/image prompt</li>
+                    </ol>
+                    <p>They don't want to have hefty subscriptions of 50$ a month for a one time thing, so we introduce a system
+                        where other people across the world can share their hardware for a while to let this prompt run.
+                        For $2 (Two US dollars).</p>
+
+                    <img src="../assets/decentral/Systems.png" alt="Systems Diagram" class="article-image article-diagram-sm">
+                    <p>This would have 3 major systems:</p>
+                    <ol class="system-tree">
+                        <li>The frontend
+                            <ol type="a">
+                                <li>For customer to send request</li>
+                                <li>For providers to register themselves</li>
+                            </ol>
+                        </li>
+                        <li>The backend server
+                            <ol type="a">
+                                <li>To do fair scheduling to providers</li>
+                                <li>To send a request to your (provider) computer to start the modelling process</li>
+                                <li>To initiate transaction between the customer and you.</li>
+                                <li>To send the received object back to the customer.</li>
+                            </ol>
+                        </li>
+                        <li>The application you run on your computer
+                            <ol type="a">
+                                <li>To install the necessary models, say torch for AMD ROCm, NVIDIA drivers, comfyui/hugging-face diffusers,
+                                    flux2 for image gen, hunyuan for 3d gen models, wan2 for video, etc.</li>
+                                <li>To run the said models on your GPU + CPU (be it NVIDIA/AMD/Metal M1-4)</li>
+                                <li>To keep a queue open to accept requests from backend server.</li>
+                                <li>To send Image (PNG/JPG) or 3D Model (STL) back to the server.</li>
+                            </ol>
+                        </li>
+                    </ol>
+                    <p>Customer asks for a generation via frontend, backend finds the best available provider with compatible hardware via fair scheduling and sends them a request,
+                        the application on your computer receives it, runs the models (numpy matrix multiplication), sends the produced PNG/STL to the backend server,
+                        and the server gives it to the customer.</p>
+                    <p>We can see here that the major gap in the system is that you as a provider can completely view the customer's input data, the produced image/stl file,
+                        and even send incorrect data back to the customer if you replace the file with some other dummy item.</p>
+                    <p>Security of the customer's data, and fraud output is the major concern in this product that we have (besides the standard payment fraud problems,
+                        or the fast scheduling over millions of providers, or object output failure retries - we ignore these for now, as it's not relevant/have established solutions).</p>
+                    <p>Some of the solutions that would come to our minds are:</p>
+                    <ol class="fail-cases">
+                        <li>You stop the application on the provider's computer as soon as they open the output folder.
+                            <ul>
+                                <li>The provider owns the computer, so they can turn off the program that watches folders.</li>
+                            </ul>
+                        </li>
+                        <li>We produce the output as a bin file that is encrypted and send it to the backend server and decrypt and generate the STL there.
+                            <ul>
+                                <li>ComfyUI (or some worker) produces a complete STL file, and only then encrypts it.</li>
+                            </ul>
+                        </li>
+                        <li>Why can't we keep the object output of the worker in the process memory (the stl or image) and send a stream of this object's output encrypted to the backend?
+                            <ul>
+                                <li>Python (or any language) in-memory means it is still in the provider's computer processes/RAM so they can still read it at some point.</li>
+                            </ul>
+                        </li>
+                        <li>Do half of the work (i.e tokenization of the image vector) on the client machine, encode it (kLLM's client-keyed Z-Image mode), the GPU machine receives
+                            transformed token ids, runs the model (numpy array multiplications), and then the response of this is again decoded by customer?
+                            <ul>
+                                <li>Provider can inspect GPU memory or those token ids. Still not secure.</li>
+                            </ul>
+                        </li>
+                        <li>Maybe a sort of chip that will generate/take a number and encrypt the GPU memory processes? Would network packets still be interceptible?</li>
+                    </ol>
+
+                    <h4>Current Solution - Confidential Computing Hardware</h4>
+                    <p>These require a combination of CPU and GPU specifically made with these security mechanism checks in their circuit board.</p>
+                    <div class="spec-grid">
+                        <div>
+                            <p>CPUs that do this:</p>
+                            <ol>
+                                <li>AMD EPYC with built-in SEV-SNP (Secure Encrypted Virtualization – Secure Nested Paging)</li>
+                                <li>Intel Xeon with built in Intel TDX (Trust Domain Extension)</li>
+                            </ol>
+                        </div>
+                        <div>
+                            <p>GPUs that do this:</p>
+                            <ol>
+                                <li>H100 PCIe</li>
+                                <li>RTX PRO 6000 Blackwell Server Edition</li>
+                            </ol>
+                        </div>
+                    </div>
+                    <p>But these (CPUs and GPUs) are made specifically for data centers and not for normal gaming purpose cards.</p>
+                    <p>The secure flow is shown in the image below:</p>
+                    <img src="../assets/decentral/CCH%20Workflow.png" alt="Confidential computing hardware workflow" class="article-image article-diagram">
+                    <p>Let me explain the steps in this diagram.</p>
+                    <ol class="protocol-steps">
+                        <li>Backend decides your computer is a good fit (via some fair scheduling algorithm).</li>
+                        <li>It sends you a 32(NVIDIA)/64(AMD) byte nonce.</li>
+                        <li>Your confidential GPU + confidential CPU create a public+private key pair and send you hardware statistics
+                            <details>
+                                <summary>Example hardware statistics</summary>
+                                <pre class="compact"><code>{
+  "job_id": "job_01JH7M4Q9S",
+  "attestation": "accepted",
+  "nonce": "9f2c7a1e4b80d6c3a55f91e0c7d24b18e6a0f3c85d1b47e29c0a6f84b3d71e52",
+  "encrypt_prompt_to": {
+    "alg": "X25519",
+    "public_key": "c1b4e0a27d5f9c3e81a046d2b7f58c90e4a1d63b0f7c29e85a4d16b3c0e7f592"
+  },
+  "checks": {
+    "nonce_match": true,
+    "cpu_signature": true,
+    "gpu_signature": true
+  },
+  "cpu_report": {
+    "format": "AMD-SEV-SNP",
+    "report_data": "e3c1a9047b2d6f18c5e0a2b49d7c3f6081a5e9b2d4c07f1638aeb5d190c2f4e76b18d0a3c5f792e4b6a108d3c5f7e2901400000000000000000000000000000000",
+    "chip_id": "51a0c8e27b4d91f603c5a8e1d09b7f24c6e3a518b0d4f792e1c6a3b8d05f17c4",
+    "signature_alg": "ECDSA-P384-SHA384",
+    "signature": "4f0c9a2e7b15d8c3e6a109f4b7d2c580e3a6f19c4d70b2e85a1c9f6d3b047e21c8a5d0f3b7e1946c2a80d5f1b9e3c7046a2d8f0c5b7e1943a6d0f2c8b5e1a7093d4c6f0a2e8b5d1c7f3940e6a2b8d0c5f1e7a3"
+  },
+  "gpu_report": {
+    "format": "SPDM-1.1-GET_MEASUREMENTS",
+    "arch": "Hopper",
+    "sku": "H100-PCIE-80GB",
+    "driver_version": "580.65.06",
+    "vbios_version": "96.00.5e.00.01",
+    "cc_mode": true,
+    "nonce": "9f2c7a1e4b80d6c3a55f91e0c7d24b18e6a0f3c85d1b47e29c0a6f84b3d71e52",
+    "signature_alg": "ECDSA-P384-SHA384",
+    "signature": "8a1d0e6c3b9f2457e0a4c8d1b6f3905e2a7c4b8d0f1e6a3c9b5d2f708e4a1c6b3d9f0e5a2c7b4d1806e3a9c5f2b7d0e4a1c8f6b3d590e2a7c4"
+  }
+}</code></pre>
+                            </details>
+                        </li>
+                        <li>Backend receives the hardware statistics and verifies the nonce and the signatures.
+                            <ol type="a">
+                                <li>It might call external Intel/AMD/Nvidia APIs to verify the certificate chains and measurements.</li>
+                            </ol>
+                        </li>
+                        <li>Prompt received is now encrypted with AES-256-GCM algorithm based on a key via HPKE wrapping the public key shared above and sent to application</li>
+                        <li>Confidential CPU reads the prompt and decrypts it.</li>
+                        <li>It will write to a shared memory space between it and GPU called the bounce-buffer.
+                            <ol type="a">
+                                <li>It will encrypt it with AES-256-GCM again based on a key shared between NVIDIA driver on the CPU and the GPU
+                                    (during SPDM handshake between them).</li>
+                            </ol>
+                        </li>
+                        <li>Confidential GPU will read from bounce-buffer, run models, and keep plain mesh internally.</li>
+                        <li>It will encrypt the mesh with AES-256-GCM and write on shared buffer.</li>
+                        <li>Confidential CPU will read from shared buffer, decrypt it, and encrypt it again before handing over to application.</li>
+                        <li>Application will send the encrypted output to the backend server in s3 where the image/stl will be decrypted and sent to the customer.
+                            Video decryption and generation in backend server will be tricky but possible. Maybe separate service for encrypted s3, then object retrieve, and then store in s3 for user download.</li>
+                        <li>Backend server receives the s3 link and sends it to the customer.</li>
+                    </ol>
+                    <p>The main disadvantages of this is that it's locked behind these specific hardwares.</p>
+                    <h4>Proposed Solution</h4>
+                    <ol>
+                        <li>Newer CPUs and GPUs for hobby laptops and PCs could follow these security steps so that provider can't read customer information, 
+                            this will give confidence to the customer and any website for decentralised computing can trust these computers.</li>
+                        <li>Introduce a way where we can trade in old GPU and CPU to AMD/Intel and they give us new ones with security mechanisms on it,
+                            although the feasability of this is very less as these instructions lie in the transistors which are made during board manufacturing.</li>
+                    </ol>
+                </div>
+            </article>
+        </main>
+
+        <script src="../script.js"></script>
+    </body>
+</html>
